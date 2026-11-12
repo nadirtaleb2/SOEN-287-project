@@ -98,14 +98,15 @@ the browser. HTML changes need a refresh; changes to `server.js` need a server r
 
 ## GitHub: create the private repository
 
-The local repository uses branch `main`. A private GitHub repository named `FeedDev`
-was requested; it has not been created or pushed yet because GitHub access is not
-connected in this session. The ZIP includes `.git` so extracting it preserves the
-local commit history. `git log --oneline` should show the setup commits.
+The local repository uses branch `main`. The requested GitHub repository is private
+and named `FeedDev`. The GitHub connection can sign in, but it does not grant permission
+to create a repository, so an empty private repository must first be created on GitHub.
+Run `git log --oneline` in the local working folder to see the setup commits.
 
 If publishing from your own computer, create an empty **private** repository named
 `FeedDev` on GitHub. Do not initialize it with a README, license, or `.gitignore`.
-Replace `YOUR-USERNAME` below with your real GitHub username, then run:
+Replace `YOUR-USERNAME` below with your real GitHub username, then run from the local
+working folder (this folder already has Git history; do not initialize it again):
 
 ```text
 git remote add origin https://github.com/YOUR-USERNAME/FeedDev.git
@@ -115,6 +116,9 @@ git push -u origin main
 Complete GitHub's normal sign-in when prompted; never paste a token into chat or a
 source file. A private submission needs instructor/TA collaborator access before
 submission. Do not create the `final` tag at this milestone.
+
+After it has been pushed, use `git clone` to get it on another computer and preserve
+the commit history. GitHub's Download ZIP option contains source files without history.
 
 ## Security and limitations
 
