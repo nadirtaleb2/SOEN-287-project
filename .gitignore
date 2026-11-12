@@ -1,0 +1,14 @@
+node_modules/
+
+# Keep local settings and secrets out of Git; track only the example.
+.env
+.env.*
+!.env.example
+
+# Feedback and account data will remain local when persistence is added.
+data/*.json
+data/*.tmp
+
+*.log
+.DS_Store
+Thumbs.db
