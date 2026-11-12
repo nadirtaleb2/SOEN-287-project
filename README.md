@@ -25,7 +25,7 @@ installed automatically. `package-lock.json` records the resolved versions for G
 ## Run locally
 
 Install Node.js LTS from https://nodejs.org if `node --version` is unavailable.
-Open a terminal in the extracted `FeedDev` folder, where `package.json` is located:
+Open a terminal in the project folder, where `package.json` is located:
 
 ```text
 node --version
@@ -96,29 +96,28 @@ the browser. HTML changes need a refresh; changes to `server.js` need a server r
 5. Stop with Ctrl+C, run `npm start` again, and reopen the page.
 6. Run `git status --short` and `git log --oneline` to inspect changes and local commits.
 
-## GitHub: create the private repository
+## GitHub repository
 
-The local repository uses branch `main`. The requested GitHub repository is private
-and named `FeedDev`. The GitHub connection can sign in, but it does not grant permission
-to create a repository, so an empty private repository must first be created on GitHub.
-Run `git log --oneline` in the local working folder to see the setup commits.
+Repository: https://github.com/nadirtaleb2/SOEN-287-project
 
-If publishing from your own computer, create an empty **private** repository named
-`FeedDev` on GitHub. Do not initialize it with a README, license, or `.gitignore`.
-Replace `YOUR-USERNAME` below with your real GitHub username, then run from the local
-working folder (this folder already has Git history; do not initialize it again):
+The application is named FeedDev; the course repository is named `SOEN-287-project`.
+The working branch is `main`. Once the setup commits have been pushed, get a copy
+on another computer with:
 
 ```text
-git remote add origin https://github.com/YOUR-USERNAME/FeedDev.git
-git push -u origin main
+git clone https://github.com/nadirtaleb2/SOEN-287-project.git
+cd SOEN-287-project
+npm install
+npm start
 ```
 
-Complete GitHub's normal sign-in when prompted; never paste a token into chat or a
-source file. A private submission needs instructor/TA collaborator access before
-submission. Do not create the `final` tag at this milestone.
+Sign in to a GitHub account with access when cloning a private repository. Never
+paste a token into chat or a source file. Run `git log --oneline` to see the setup
+commits; cloning preserves their history, while GitHub's Download ZIP does not.
 
-After it has been pushed, use `git clone` to get it on another computer and preserve
-the commit history. GitHub's Download ZIP option contains source files without history.
+Commit small, understandable changes as each phase is completed. A private submission
+needs instructor/TA collaborator access before submission. Do not create the `final`
+tag at this milestone.
 
 ## Security and limitations
 
