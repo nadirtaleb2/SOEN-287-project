@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Register | FeedDev</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <p class="site-name"><a href="/">FeedDev</a></p>
+    <nav aria-label="Main navigation">
+      <a href="/">Home</a>
+      <a href="/feedback.html">Submit Feedback</a>
+      <a href="/register.html" aria-current="page">Register</a>
+      <a href="/login.html">Login</a>
+    </nav>
+  </header>
+  <main class="panel">
+    <h1>Developer registration</h1>
+    <p>A developer account will let you manage feedback for your software.</p>
+    <p class="preview-note">Preview only: use fictional test details. This form
+      checks your input; it does not send or save your details or create an account.</p>
+    <p>All fields are required.</p>
+
+    <form id="preview-form" method="post" action="/register.html">
+      <div class="field">
+        <label for="register-email">Email address</label>
+        <input id="register-email" name="email" type="email" required
+          maxlength="254" autocomplete="email">
+      </div>
+      <div class="field">
+        <label for="register-password">Password</label>
+        <p id="register-password-help" class="hint">Use 8–72 characters.</p>
+        <input id="register-password" name="password" type="password" required
+          minlength="8" maxlength="72" autocomplete="new-password"
+          aria-describedby="register-password-help">
+      </div>
+      <button id="preview-submit" type="submit" disabled>Check details</button>
+    </form>
+    <p id="form-result" class="notice" role="status" hidden></p>
+    <noscript>
+      <p class="preview-note">This preview requires JavaScript. The button stays
+        disabled, and no data is sent.</p>
+    </noscript>
+    <p class="related-link">Want to see the login form? <a href="/login.html">Preview login</a>.</p>
+  </main>
+  <footer class="site-footer">
+    <p>FeedDev · SOEN 287 course project</p>
+  </footer>
+</body>
+</html>

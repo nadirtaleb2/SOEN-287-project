@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Submit Feedback | FeedDev</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <p class="site-name"><a href="/">FeedDev</a></p>
+    <nav aria-label="Main navigation">
+      <a href="/">Home</a>
+      <a href="/feedback.html" aria-current="page">Submit Feedback</a>
+      <a href="/register.html">Register</a>
+      <a href="/login.html">Login</a>
+    </nav>
+  </header>
+  <main class="panel">
+    <h1>Share your feedback</h1>
+    <p>Describe a bug, a feature you would like, or something that could be easier to use.</p>
+    <p class="preview-note">Preview only: this form checks your input. It does not
+      submit or save feedback.</p>
+    <p>All fields are required.</p>
+
+    <form id="preview-form" method="post" action="/feedback.html">
+      <div class="field">
+        <label for="category">Feedback category</label>
+        <select id="category" name="category" required>
+          <option value="">Choose a category</option>
+          <option value="Bug">Bug</option>
+          <option value="Feature request">Feature request</option>
+          <option value="Usability">Usability</option>
+          <option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="feedback-message">Your feedback</label>
+        <p id="message-help" class="hint">Use 10–2,000 characters. For a bug,
+          describe what happened and what you expected.</p>
+        <textarea id="feedback-message" name="message" rows="7" required
+          minlength="10" maxlength="2000"
+          aria-describedby="message-help message-count"></textarea>
+        <p id="message-count" class="hint" aria-live="polite">0 / 2000 characters</p>
+      </div>
+      <button id="preview-submit" type="submit" disabled>Check feedback</button>
+    </form>
+    <p id="form-result" class="notice" role="status" hidden></p>
+    <noscript>
+      <p class="preview-note">This preview requires JavaScript. The button stays
+        disabled, and no data is sent.</p>
+    </noscript>
+  </main>
+  <footer class="site-footer">
+    <p>FeedDev · SOEN 287 course project</p>
+  </footer>
+</body>
+</html>

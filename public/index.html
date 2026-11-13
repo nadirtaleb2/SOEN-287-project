@@ -4,17 +4,38 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>FeedDev</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
 </head>
 <body>
-  <header>
-    <h1>FeedDev</h1>
+  <header class="site-header">
+    <p class="site-name"><a href="/">FeedDev</a></p>
+    <nav aria-label="Main navigation">
+      <a href="/" aria-current="page">Home</a>
+      <a href="/feedback.html">Submit Feedback</a>
+      <a href="/register.html">Register</a>
+      <a href="/login.html">Login</a>
+    </nav>
   </header>
-  <main>
-    <p>A simple place for small software teams to collect and organize customer feedback.</p>
-    <p>Turn customer reports into a clearer starting point for development.</p>
+  <main class="panel">
+    <h1>Make customer feedback easier to understand.</h1>
+    <p>FeedDev aims to help small software teams turn bug reports, feature requests,
+      and usability suggestions into a clearer starting point for development.</p>
+
+    <section aria-labelledby="workflow-heading">
+      <h2 id="workflow-heading">A simple feedback workflow</h2>
+      <p>Customers describe what happened or what they would like to improve.
+        Developers can then review that feedback and decide what to work on next.</p>
+      <p class="preview-note">You can try the form previews below. Feedback and
+        accounts are not saved yet.</p>
+      <div class="actions">
+        <a class="button-link" href="/feedback.html">Try the feedback form</a>
+        <a href="/register.html">Preview registration</a>
+      </div>
+    </section>
   </main>
-  <footer>
-    <p>SOEN 287 course project</p>
+  <footer class="site-footer">
+    <p>FeedDev · SOEN 287 course project</p>
   </footer>
 </body>
 </html>
