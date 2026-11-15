@@ -19,6 +19,10 @@ protected ticket endpoint returns `{ "tickets": [] }` as an explicit placeholder
 Connected feedback and an owner inbox come in Phase D. AI triage is an optional
 bonus after the required parts work. Phase C alone is not the completed milestone.
 
+The [course and documentation verification](VERIFICATION.md) maps the implemented
+code to lecture pages and primary references, records the executed checks and audit
+fixes, and explains the current limits before Phase D.
+
 ## Stack
 
 - Node.js 22 or newer (tested with Node.js 24).

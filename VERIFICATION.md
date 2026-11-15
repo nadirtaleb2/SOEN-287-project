@@ -1,0 +1,133 @@
+# FeedDev: course and documentation verification
+
+Reviewed on November 15, 2026. Scope: implemented Phases A–C, running locally.
+Baseline: `fe5bf72`. Corrected application code: `15522a9`.
+
+The review compared the actual code with the supplied course documents and primary
+library/web documentation, then ran browser and API checks. It found and corrected
+four edge cases described below. This records evidence for the current checkpoint;
+it does not establish completion of the final project or readiness for public hosting.
+
+## Course material checked
+
+Page numbers refer to pages in the uploaded PDFs. Course PDFs are not copied into
+this repository.
+
+| Topic | Supplied reference | Connection to FeedDev |
+| --- | --- | --- |
+| HTTP requests and responses | `1.4-Fundamentals.pdf`, pp. 4–9; `2_2-HTML.pdf`, p. 23 | GET loads pages/profile information; POST changes account/session state. Responses use HTML or JSON and HTTP status codes. POST itself does not encrypt a password. |
+| Forms and accessible labels | `2_2-HTML.pdf`, pp. 18–20, 24, 27, 29–30 | Ordinary forms, labels with matching input IDs, select, textarea, email and password inputs. |
+| Semantic HTML | `2_3-HTML.pdf`, pp. 6, 10, 12 | Document metadata, header, navigation, main content, sections, footer. |
+| Plain and responsive CSS | `3_1-CSS.pdf`, pp. 13, 17–22; `3_3-CSS.pdf`, pp. 3–5; `3_4-RWD.pdf`, pp. 4–5, 9–10 | One external stylesheet, selectors, spacing, Flexbox wrapping, viewport metadata, media query. |
+| DOM access and safe text | `5_1-DOM-and-element-access.pdf`, pp. 10, 12, 14, 17; `4_6-JavaScript-Pattern.pdf`, p. 20 | DOM lookup and `textContent` for the counter, server messages, and account email. |
+| Events and script timing | `5_2-events.pdf`, pp. 7, 12, 15–16 | `addEventListener`, input/submit events, `preventDefault()`, deferred scripts. |
+| Validation | `5_3-client-side-validation.pdf`, pp. 5, 7–9, 15; `4_6-JavaScript-Pattern.pdf`, pp. 17, 21–23 | Native constraints, custom validity, explicit types/lengths, and repeating account checks on the server. |
+| Files and exceptions: conceptual comparison | `8_2-Python-data-structures.pdf`, pp. 9, 11–13, 15 | File persistence, modules, and handling failures. These examples are Python; Node filesystem APIs need their own explanation. |
+| Routes and JSON: conceptual comparison | `9_1-Flask-basics.pdf`, pp. 7, 10, 13–14; `9_2-Flask-templates-forms.pdf`, pp. 3, 7–9 | Request/response and server validation concepts. FeedDev uses Express and JSON requests, rather than Flask/Jinja templates. |
+
+The original simple email regex came directly from `4_6-JavaScript-Pattern.pdf`, p. 17.
+Its application-specific limits became clearer when checked against browser email
+validation; the correction is recorded below.
+
+No Chapter 6–7 Node/Express or authentication lecture decks were supplied. Middleware,
+CommonJS imports, bcrypt, sessions, cookie flags, Origin checks, environment secrets,
+and Node filesystem operations therefore rely on the documentation below and require
+explanation. `fetch()` and `await res.json()` are briefly mentioned in the Flask notes
+(`9_1`, pp. 3 and 13); that is not a complete Express/authentication lesson.
+
+`CourseProject2026.pdf`, pp. 1–2, requires hashed passwords, authentication, protected
+routes, per-user authorization, server validation, JSON/file persistence, and source
+without secrets. Its p. 3 milestone specifies a working frontend and authentication
+skeleton. `FeedDev_proposal.pdf`, p. 4, selects vanilla HTML/CSS/JavaScript, Node/Express,
+sessions, password hashing, and JSON files; the implemented stack matches that choice.
+The separate `SOEN287_Project_Scope.pdf` mentioned in the handoff was not supplied
+and was not independently checked.
+
+## Official documentation checked
+
+| Area and implementation | Verified rule and source |
+| --- | --- |
+| Passwords: `server.js` | `bcrypt.hash`/`compare` are used asynchronously. A cost of 12 is configured, and `Buffer.byteLength(password, "utf8")` rejects passwords above bcrypt's 72-byte limit before hashing/comparing. Passwords are not trimmed. [bcryptjs security/API documentation](https://github.com/dcodeIO/bcrypt.js#security-considerations), [Node Buffer byte length](https://nodejs.org/docs/latest-v24.x/api/buffer.html#static-method-bufferbytelengthstring-encoding). |
+| Sessions: `server.js` | The cookie identifies server-side session data. Login regenerates the session ID and saves the session before returning success. Logout destroys the session and clears the cookie. Cookie path/options match; expiry options are omitted when clearing. [express-session API](https://expressjs.com/en/resources/middleware/session/), [Express response API](https://expressjs.com/en/5x/api/response/). |
+| Route protection: `requireLogin()` | Private routes check the server session on every request. `/api/me` returns only that session's ID/email. A supplied query ID cannot select another account. Dashboard HTML lives outside the public static directory. [Express static files](https://expressjs.com/en/starter/static-files/), [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html). |
+| Cross-origin state changes | Non-GET/HEAD API requests must have an Origin matching a configured localhost/loopback origin. This is a browser CSRF defense; it does not establish identity or replace `requireLogin()`. [OWASP Origin verification](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html#using-standard-headers-to-verify-origin). |
+| Body validation and errors | The server checks field types before string operations, email syntax, password limits, and duplicate normalized emails. Parser bodies have a 10 KB limit. Client/parser errors keep appropriate 4xx statuses with fixed messages; unexpected errors use a generic 500 response. Express 5 forwards rejected async route promises to the error handler. [Body-parser errors](https://expressjs.com/en/resources/middleware/body-parser/#errors), [Express error handling](https://expressjs.com/en/guide/error-handling/). |
+| Browser validation | HTML constraints and custom validity improve usability. `setCustomValidity("")` clears old errors, and `reportValidity()` reports current ones. The server independently validates real account requests. Email syntax follows the documented HTML ASCII rules, with a 254-character application limit; it does not verify mailbox ownership or delivery. [MDN constraint validation](https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Constraint_validation), [MDN email validation](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/email#validation). |
+| Requests and text rendering | Browser requests check `response.ok`, catch network/JSON failures, and re-enable controls. Dynamic content uses `textContent`, not HTML parsing. [MDN Fetch](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch), [MDN textContent](https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent#differences_from_innerhtml). |
+| Configuration and files | Setup generates 32 cryptographically random bytes, encoded as 64 hex characters. It preserves a valid existing key. Invalid configuration recovery respects dotenv parsing/multiline values. Account writes use a temporary file and rename; malformed existing data is preserved. [Node crypto](https://nodejs.org/docs/latest-v24.x/api/crypto.html#cryptorandombytessize-callback), [dotenv parsing](https://github.com/motdotla/dotenv#multiline-values), [Node filesystem API](https://nodejs.org/docs/latest-v24.x/api/fs.html). |
+
+## Issues found and corrected
+
+| Finding at the baseline | Correction and regression check |
+| --- | --- |
+| The introductory email regex accepted addresses the browser rejected, such as `a<b@example.com` and `a@b..com`, while rejecting native-valid `developer@localhost`. | `isValidEmail()` checks the local part and each domain label using the same ASCII rules as the documented HTML algorithm. Ten edge cases were compared with actual browser validation; sixteen targeted cases and 50,000 deterministic ASCII samples were also compared against MDN's pattern. |
+| Unsupported charset/encoding and excessive URLencoded parameter counts returned 500. | The error handler preserves documented 415/413 statuses without echoing raw error messages or request bodies. Real HTTP checks passed for both unsupported-format cases and 1,001 small parameters. |
+| Setup replaced only the first secret assignment. Duplicates could keep an invalid effective secret, and replacing a multiline value could change other settings. | When recovery is needed, setup appends a final generated assignment and verifies its parsed value before writing. Duplicate, exported, and multiline settings were tested; other parsed settings and valid existing keys were preserved. Second runs made no changes. |
+| A long valid account email caused a 375-pixel dashboard to expand to 1,271 pixels. | `overflow-wrap: anywhere` was added for the displayed account email. All pages, including that dashboard, fit 320, 375, and 1,280-pixel viewports. [MDN overflow-wrap](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/overflow-wrap). |
+
+## Executed checks
+
+Tests used fictional accounts in isolated copies of the application. Existing account
+files and local configuration in the working project were not used or reset.
+Environment: Node.js 24.22.1, Express 5.3.0, express-session 1.19.0, bcryptjs 3.0.3,
+dotenv 18.0.10. Browser/API automation used Chromium and Playwright in the workspace;
+these are verification tools, not dependencies needed to run FeedDev.
+
+| Check | Result |
+| --- | --- |
+| Register, remain signed out, log in, display own email, log out | Passed in the browser and through the API. |
+| Wrong password and unknown account | Both returned the same generic 401 message. This does not claim equal response timing. |
+| Guest dashboard/API access | Dashboard redirected to Login; protected APIs returned 401. |
+| Forged/old session IDs and an injected account query ID | Rejected or ignored; the current session determined identity. |
+| Password persistence | JSON contained IDs, normalized emails, and bcrypt hashes, with no plaintext password. |
+| Duplicate/concurrent registration | Duplicate normalized emails returned 409; simultaneous duplicate requests created one account, and distinct accounts were retained. |
+| Restart | Accounts persisted; in-memory sessions were lost when the process stopped; saved credentials could log in again. |
+| Missing or malformed account data | A missing file initialized safely; malformed JSON/record structure produced a safe error without replacement, and recovery worked after restoration. |
+| Invalid field types, missing fields, invalid JSON, byte/size limits | Rejected with appropriate client errors; server remained usable. |
+| Missing/null/foreign Origin, including logout | Rejected with 403; a blocked logout did not change the valid session. |
+| Cookie flags and response data | HttpOnly and SameSite=Lax present; no hash or secret returned by profile/login responses; protected/API responses marked no-store. |
+| Private source/config/data paths | `.env`, source files, account JSON, Git metadata, and direct `views` paths returned 404. |
+| Network failure and invalid response handling | Readable UI errors and retry behavior worked; no JavaScript errors in the normal flow. |
+| Feedback preview and JavaScript-disabled forms | Counter/validation remained usable with JavaScript; previews did not save tickets; disabled-JavaScript account buttons stayed disabled with an explanation. |
+| Dependency advisory check | `npm audit --omit=dev` reported zero known advisories at review time; this is not proof of absence of all vulnerabilities. |
+
+Independent read-only source checks also covered simulated temporary-write/rename
+failures and verified that the original account file was preserved. Filesystem writes
+remain synchronous and intended for one Node process; temporary-file renaming reduces
+partial writes without promising power-loss durability or multi-process transactions.
+
+## Current boundaries
+
+- Accounts and private-route checks are implemented. `/api/tickets` still returns an
+  empty array. Ticket-level owner isolation, feedback server validation, and safe ticket
+  rendering must be implemented and tested in Phase D; they have not been certified here.
+- `MemoryStore`, loopback-only HTTP, and `secure: false` are local-development choices.
+  Public hosting needs HTTPS/secure cookies, suitable session/persistent storage, and
+  abuse protection. There is no login rate limiting, email ownership verification, or
+  password-reset flow. [Express production security guidance](https://expressjs.com/en/advanced/best-practice-security/).
+- Setup generates a strong random key. A minimum string-length check alone cannot
+  establish entropy for an arbitrary manually supplied secret.
+- The eight-character password minimum is the current demo policy; this review does
+  not claim compliance with every production authentication recommendation.
+- Final CRUD/replies, AI, deployment, report/AI-collaboration examples, and oral defense
+  remain later work. Team-name placeholder, instructor/TA repository access, and Moodle
+  submission still require the student's own completion/checks.
+
+## Review on Windows
+
+Stop the server with Ctrl+C. In the existing project folder, run separately:
+
+```powershell
+git pull --ff-only
+npm.cmd install
+npm.cmd run setup
+npm.cmd start
+```
+
+Register a fictional account, try an incorrect password, log in correctly, log out,
+and try `/dashboard` and `/api/tickets` again. Inspect `data/users.json` locally, then
+restart and log in again. The README gives the longer walkthrough.
+
+For the code discussion, distinguish authentication (verifying the password),
+authorization (checking access on each private request), validation (checking accepted
+input), and safe rendering (`textContent`). Each solves a different problem.
