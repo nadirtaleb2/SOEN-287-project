@@ -4,6 +4,7 @@ const crypto = require("crypto");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
 const { readUsers, saveUsers, findUserByEmail } = require("./users");
+const { readTickets, saveTicket, ticketCategories } = require("./tickets");
 require("dotenv").config({ quiet: true });
 
 const app = express();
@@ -76,6 +77,25 @@ function validateCredentials(body) {
     return "Use a password with at least 8 characters and at most 72 bytes.";
   }
   return null;
+}
+
+function validateFeedback(body) {
+  if (!body || typeof body.category !== "string" || typeof body.message !== "string") {
+    return "Please choose a category and provide a feedback message.";
+  }
+  if (!ticketCategories.includes(body.category)) {
+    return "Please choose one of the listed feedback categories.";
+  }
+  if (body.message.trim().length < 10 || body.message.length > 2000) {
+    return "Use 10–2,000 characters. Spaces at the beginning and end do not satisfy the minimum.";
+  }
+  return null;
+}
+
+function findFeedbackOwner(ownerId) {
+  return readUsers().find(function (user) {
+    return user.id === ownerId;
+  });
 }
 
 function requireLogin(req, res, next) {
@@ -162,9 +182,51 @@ app.get("/api/me", requireLogin, function (req, res) {
   res.json({ user: { id: req.user.id, email: req.user.email } });
 });
 
+app.get("/api/feedback/:ownerId", function (req, res) {
+  const owner = findFeedbackOwner(req.params.ownerId);
+  if (!owner) {
+    return res.status(404).json({ message: "This feedback link was not found. Please ask the developer for a new link." });
+  }
+  // A public link can confirm availability without exposing an account's email or hash.
+  res.json({ available: true });
+});
+
+app.post("/api/feedback/:ownerId", function (req, res) {
+  const owner = findFeedbackOwner(req.params.ownerId);
+  if (!owner) {
+    return res.status(404).json({ message: "This feedback link was not found. Please ask the developer for a new link." });
+  }
+  const errorMessage = validateFeedback(req.body);
+  if (errorMessage) {
+    return res.status(400).json({ message: errorMessage });
+  }
+
+  const ticket = {
+    id: crypto.randomUUID(),
+    // The public URL determines the recipient, not the submitter's session or body.
+    ownerId: owner.id,
+    message: req.body.message,
+    category: req.body.category,
+    status: "New",
+    createdAt: new Date().toISOString(),
+    ai: {
+      state: "not_analyzed",
+      summary: null,
+      suggestedPriority: null,
+      missingInfo: [],
+      nextStep: null
+    }
+  };
+  saveTicket(ticket);
+  res.status(201).json({ message: "Feedback submitted. Thank you!", ticketId: ticket.id });
+});
+
 app.get("/api/tickets", requireLogin, function (req, res) {
-  // Phase D will load and filter the current user's saved tickets here.
-  res.json({ tickets: [] });
+  // Always select the owner from the server session, never a query parameter.
+  const ownTickets = readTickets().filter(function (ticket) {
+    return ticket.ownerId === req.user.id;
+  });
+  res.json({ tickets: ownTickets.reverse() });
 });
 
 app.get("/dashboard", requireLogin, function (req, res) {
@@ -183,13 +245,13 @@ app.use(function (error, req, res, next) {
     return res.status(400).json({ message: "The request contains invalid JSON." });
   }
   if (error.status === 413) {
-    return res.status(413).json({ message: "This request is too large. Please use the account form." });
+    return res.status(413).json({ message: "This request is too large. Please use the FeedDev forms." });
   }
   if (Number.isInteger(error.status) && error.status >= 400 && error.status < 500) {
     // Keep the parser's client-error status without echoing request bodies or passwords.
     return res.status(error.status).json({ message: "This request format is not supported. Please use the FeedDev forms." });
   }
-  console.error("A request failed. Check local account storage and session configuration.");
+  console.error("A request failed. Check local JSON storage and session configuration.");
   res.status(500).json({ message: "Unable to complete the request. Please try again later." });
 });
 
