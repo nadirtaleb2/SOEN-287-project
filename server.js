@@ -1,12 +1,178 @@
 const express = require("express");
 const path = require("path");
+const crypto = require("crypto");
+const session = require("express-session");
+const bcrypt = require("bcryptjs");
+const { readUsers, saveUsers, findUserByEmail } = require("./users");
 require("dotenv").config({ quiet: true });
 
 const app = express();
-const port = process.env.PORT || 3000;
+const port = Number(process.env.PORT || 3000);
+const sessionSecret = process.env.SESSION_SECRET;
+
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  console.error("PORT must be a number between 1 and 65535.");
+  process.exit(1);
+}
+
+if (!sessionSecret || sessionSecret.trim().length < 32) {
+  console.error("A private SESSION_SECRET is required. Run npm run setup (PowerShell: npm.cmd run setup), then start again.");
+  process.exit(1);
+}
+
+const allowedOrigins = ["http://localhost:" + port, "http://127.0.0.1:" + port];
+
+app.use("/api", function (req, res, next) {
+  res.set("Cache-Control", "no-store");
+  // A different website must not be able to change this browser's login state.
+  if (req.method !== "GET" && req.method !== "HEAD" && !allowedOrigins.includes(req.get("Origin"))) {
+    return res.status(403).json({ message: "Please use the forms on this FeedDev site." });
+  }
+  next();
+});
+
+app.use(express.json({ limit: "10kb" }));
+app.use(express.urlencoded({ extended: false, limit: "10kb" }));
+app.use(session({
+  name: "feeddev.sid",
+  secret: sessionSecret,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false, // This local demo uses HTTP. Deployment needs HTTPS and a different store.
+    maxAge: 2 * 60 * 60 * 1000
+  }
+}));
+
+function validateCredentials(body) {
+  if (!body || typeof body.email !== "string" || typeof body.password !== "string") {
+    return "Please provide an email address and a password.";
+  }
+
+  const email = body.email.trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return "Please provide a valid email address.";
+  }
+
+  // bcrypt accepts at most 72 bytes; accented characters can use more than one byte.
+  if (body.password.length < 8 || Buffer.byteLength(body.password, "utf8") > 72) {
+    return "Use a password with at least 8 characters and at most 72 bytes.";
+  }
+  return null;
+}
+
+function requireLogin(req, res, next) {
+  res.set("Cache-Control", "no-store");
+  let user;
+  if (req.session.userId) {
+    user = readUsers().find(function (account) {
+      return account.id === req.session.userId;
+    });
+  }
+
+  if (!user) {
+    if (req.path.startsWith("/api/")) {
+      return res.status(401).json({ message: "Please log in to continue." });
+    }
+    return res.redirect("/login.html");
+  }
+
+  // Identity comes from the server session, never from an ID supplied by the browser.
+  req.user = user;
+  next();
+}
+
+app.post("/api/register", async function (req, res) {
+  const errorMessage = validateCredentials(req.body);
+  if (errorMessage) {
+    return res.status(400).json({ message: errorMessage });
+  }
+
+  const email = req.body.email.trim().toLowerCase();
+  if (findUserByEmail(email)) {
+    return res.status(409).json({ message: "An account with this email already exists. Try logging in." });
+  }
+
+  const passwordHash = await bcrypt.hash(req.body.password, 12);
+  const users = readUsers();
+  // Hashing waits asynchronously; recheck fresh data before the synchronous save.
+  if (users.some(function (user) { return user.email === email; })) {
+    return res.status(409).json({ message: "An account with this email already exists. Try logging in." });
+  }
+
+  users.push({ id: crypto.randomUUID(), email: email, passwordHash: passwordHash });
+  saveUsers(users);
+  res.status(201).json({ message: "Account created. Sign in to open your dashboard." });
+});
+
+app.post("/api/login", async function (req, res, next) {
+  const errorMessage = validateCredentials(req.body);
+  if (errorMessage) {
+    return res.status(400).json({ message: errorMessage });
+  }
+
+  const user = findUserByEmail(req.body.email.trim().toLowerCase());
+  if (!user || !await bcrypt.compare(req.body.password, user.passwordHash)) {
+    return res.status(401).json({ message: "Email or password is incorrect." });
+  }
+
+  // A fresh session ID prevents a previous session from becoming the logged-in session.
+  req.session.regenerate(function (error) {
+    if (error) {
+      return next(error);
+    }
+    req.session.userId = user.id;
+    req.session.save(function (error) {
+      if (error) {
+        return next(error);
+      }
+      res.json({ message: "Signed in." });
+    });
+  });
+});
+
+app.post("/api/logout", function (req, res, next) {
+  req.session.destroy(function (error) {
+    if (error) {
+      return next(error);
+    }
+    res.clearCookie("feeddev.sid", { path: "/", httpOnly: true, sameSite: "lax" });
+    res.json({ message: "Signed out." });
+  });
+});
+
+app.get("/api/me", requireLogin, function (req, res) {
+  res.json({ user: { id: req.user.id, email: req.user.email } });
+});
+
+app.get("/api/tickets", requireLogin, function (req, res) {
+  // Phase D will load and filter the current user's saved tickets here.
+  res.json({ tickets: [] });
+});
+
+app.get("/dashboard", requireLogin, function (req, res) {
+  res.set("Cache-Control", "no-store");
+  res.sendFile(path.join(__dirname, "views", "dashboard.html"));
+});
 
 // Only files inside public are available to the browser.
 app.use(express.static(path.join(__dirname, "public")));
+
+app.use(function (error, req, res, next) {
+  if (res.headersSent) {
+    return next(error);
+  }
+  if (error.type === "entity.parse.failed") {
+    return res.status(400).json({ message: "The request contains invalid JSON." });
+  }
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({ message: "This request is too large. Please use the account form." });
+  }
+  console.error("A request failed. Check local account storage and session configuration.");
+  res.status(500).json({ message: "Unable to complete the request. Please try again later." });
+});
 
 app.listen(port, "127.0.0.1", function () {
   console.log("FeedDev is running at http://localhost:" + port);

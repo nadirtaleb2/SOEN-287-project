@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Register | FeedDev</title>
   <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script>
+  <script src="/auth.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -19,12 +19,11 @@
   </header>
   <main class="panel">
     <h1>Developer registration</h1>
-    <p>A developer account will let you manage feedback for your software.</p>
-    <p class="preview-note">Preview only: use fictional test details. This form
-      checks your input; it does not send or save your details or create an account.</p>
+    <p>Create a developer account, then log in to open your dashboard.</p>
+    <p class="notice">Use fictional test details for this course project.</p>
     <p>All fields are required.</p>
 
-    <form id="preview-form" method="post" action="/register.html">
+    <form id="auth-form" method="post" action="/api/register">
       <div class="field">
         <label for="register-email">Email address</label>
         <input id="register-email" name="email" type="email" required
@@ -32,19 +31,19 @@
       </div>
       <div class="field">
         <label for="register-password">Password</label>
-        <p id="register-password-help" class="hint">Use 8–72 characters.</p>
+        <p id="register-password-help" class="hint">Use at least 8 characters and
+          at most 72 bytes. Some characters use more than one byte.</p>
         <input id="register-password" name="password" type="password" required
           minlength="8" maxlength="72" autocomplete="new-password"
           aria-describedby="register-password-help">
       </div>
-      <button id="preview-submit" type="submit" disabled>Check details</button>
+      <button id="auth-submit" type="submit" disabled>Create account</button>
     </form>
     <p id="form-result" class="notice" role="status" hidden></p>
     <noscript>
-      <p class="preview-note">This preview requires JavaScript. The button stays
-        disabled, and no data is sent.</p>
+      <p class="notice">Registration requires JavaScript. Enable it to create an account.</p>
     </noscript>
-    <p class="related-link">Want to see the login form? <a href="/login.html">Preview login</a>.</p>
+    <p>Already registered? <a href="/login.html">Log in</a>.</p>
   </main>
   <footer class="site-footer">
     <p>FeedDev · SOEN 287 course project</p>

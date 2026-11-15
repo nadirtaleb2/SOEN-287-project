@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Your dashboard | FeedDev</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <p class="site-name"><a href="/">FeedDev</a></p>
+    <nav aria-label="Main navigation">
+      <a href="/">Home</a>
+      <a href="/feedback.html">Submit Feedback</a>
+      <a href="/dashboard" aria-current="page">Dashboard</a>
+    </nav>
+  </header>
+  <main class="panel">
+    <h1>Your dashboard</h1>
+    <p>Signed in as <strong id="account-email">Checking your account…</strong></p>
+    <button id="logout-button" type="button" disabled>Log out</button>
+    <p id="dashboard-message" class="notice" role="status" hidden></p>
+
+    <section aria-labelledby="inbox-heading">
+      <h2 id="inbox-heading">Your inbox</h2>
+      <p class="notice">Feedback submission and saving are not available yet.
+        The public feedback form is still a preview.</p>
+      <p><a href="/feedback.html">Try the feedback form preview</a>.</p>
+    </section>
+    <noscript>
+      <p class="notice">This dashboard requires JavaScript to show your account
+        and let you log out. Enable it, then reload the page.</p>
+    </noscript>
+  </main>
+  <footer class="site-footer">
+    <p>FeedDev · SOEN 287 course project</p>
+  </footer>
+</body>
+</html>

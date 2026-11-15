@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login | FeedDev</title>
   <link rel="stylesheet" href="/style.css">
-  <script src="/app.js" defer></script>
+  <script src="/auth.js" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -19,12 +19,10 @@
   </header>
   <main class="panel">
     <h1>Developer login</h1>
-    <p>Developers will sign in here to review their customer feedback.</p>
-    <p class="preview-note">Preview only: use fictional test details. This form
-      checks your input; it does not send or save your details or sign you in.</p>
+    <p>Log in to your developer account to open your dashboard.</p>
     <p>All fields are required.</p>
 
-    <form id="preview-form" method="post" action="/login.html">
+    <form id="auth-form" method="post" action="/api/login">
       <div class="field">
         <label for="login-email">Email address</label>
         <input id="login-email" name="email" type="email" required
@@ -32,19 +30,19 @@
       </div>
       <div class="field">
         <label for="login-password">Password</label>
-        <p id="login-password-help" class="hint">Use 8–72 characters.</p>
+        <p id="login-password-help" class="hint">Use at least 8 characters and
+          at most 72 bytes. Some characters use more than one byte.</p>
         <input id="login-password" name="password" type="password" required
           minlength="8" maxlength="72" autocomplete="current-password"
           aria-describedby="login-password-help">
       </div>
-      <button id="preview-submit" type="submit" disabled>Check details</button>
+      <button id="auth-submit" type="submit" disabled>Log in</button>
     </form>
     <p id="form-result" class="notice" role="status" hidden></p>
     <noscript>
-      <p class="preview-note">This preview requires JavaScript. The button stays
-        disabled, and no data is sent.</p>
+      <p class="notice">Login requires JavaScript. Enable it to sign in.</p>
     </noscript>
-    <p class="related-link">Need an account? <a href="/register.html">Preview registration</a>.</p>
+    <p>Need an account? <a href="/register.html">Register</a>.</p>
   </main>
   <footer class="site-footer">
     <p>FeedDev · SOEN 287 course project</p>
