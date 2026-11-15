@@ -22,11 +22,19 @@
     <button id="logout-button" type="button" disabled>Log out</button>
     <p id="dashboard-message" class="notice" role="status" hidden></p>
 
+    <section aria-labelledby="feedback-link-heading">
+      <h2 id="feedback-link-heading">Your public feedback form</h2>
+      <label for="feedback-link">Share this feedback link</label>
+      <input id="feedback-link" type="text" readonly>
+      <p class="hint">Customers do not need an account to submit feedback.</p>
+      <p><a id="open-feedback-link" target="_blank" rel="noopener" hidden>Open public form</a></p>
+    </section>
+
     <section aria-labelledby="inbox-heading">
       <h2 id="inbox-heading">Your inbox</h2>
-      <p class="notice">Feedback submission and saving are not available yet.
-        The public feedback form is still a preview.</p>
-      <p><a href="/feedback.html">Try the feedback form preview</a>.</p>
+      <button id="refresh-tickets" type="button" disabled>Refresh inbox</button>
+      <p id="inbox-message" class="notice" role="status">Your inbox will load after your account is checked.</p>
+      <ul id="ticket-list" class="ticket-list"></ul>
     </section>
     <noscript>
       <p class="notice">This dashboard requires JavaScript to show your account

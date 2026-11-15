@@ -159,3 +159,24 @@ textarea:focus-visible {
     font-size: 1.6rem;
   }
 }
+
+.ticket-list {
+  padding: 0;
+  list-style: none;
+}
+
+.ticket {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+}
+
+.ticket h3 {
+  margin-top: 0;
+}
+
+.ticket-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -20,11 +20,12 @@
   <main class="panel">
     <h1>Share your feedback</h1>
     <p>Describe a bug, a feature you would like, or something that could be easier to use.</p>
-    <p class="preview-note">Preview only: this form checks your input. It does not
-      submit or save feedback.</p>
-    <p>All fields are required.</p>
+    <p>No account is needed to send feedback through a developer's public link.</p>
+    <p id="feedback-context" class="notice" role="status">Checking this feedback link…</p>
+    <p>Developers: <a href="/dashboard">open your dashboard</a> to find your own feedback link.</p>
 
-    <form id="preview-form" method="post" action="/feedback.html">
+    <form id="feedback-form" method="post" action="/api/feedback" hidden>
+      <p>All fields are required.</p>
       <div class="field">
         <label for="category">Feedback category</label>
         <select id="category" name="category" required>
@@ -44,12 +45,12 @@
           aria-describedby="message-help message-count"></textarea>
         <p id="message-count" class="hint" aria-live="polite">0 / 2000 characters</p>
       </div>
-      <button id="preview-submit" type="submit" disabled>Check feedback</button>
+      <button id="feedback-submit" type="submit" disabled>Submit feedback</button>
     </form>
     <p id="form-result" class="notice" role="status" hidden></p>
     <noscript>
-      <p class="preview-note">This preview requires JavaScript. The button stays
-        disabled, and no data is sent.</p>
+      <p class="notice">Submitting feedback requires JavaScript. Enable it, then
+        reopen the feedback link shared by your developer.</p>
     </noscript>
   </main>
   <footer class="site-footer">
