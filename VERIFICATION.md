@@ -131,3 +131,68 @@ restart and log in again. The README gives the longer walkthrough.
 For the code discussion, distinguish authentication (verifying the password),
 authorization (checking access on each private request), validation (checking accepted
 input), and safe rendering (`textContent`). Each solves a different problem.
+
+## Phase D addendum: connected feedback and owner inbox
+
+Phase D application revision: `7c2cd4f`. Verification completed November 15, 2026.
+
+This addendum covers the later Phase D implementation. The Phases A–C audit above
+remains a historical record, including its then-empty ticket endpoint and preview
+form. Those earlier descriptions are not the current Phase D behavior.
+
+Phase D keeps existing account records and uses each account's existing ID in
+`/feedback.html?owner=<id>`. No slug migration or new package is required. A public
+availability request returns only `{ "available": true }`, or a 404 error; it does
+not reveal the owner's email or password hash. Public feedback needs no login.
+
+The server resolves the owner from the URL, validates the message and category, and
+creates a ticket with a server-generated ID/date, `New` status, and `not_analyzed`
+AI state. Original text is preserved in ignored local `data/tickets.json`. The
+private ticket route instead selects the owner from the authenticated server
+session and filters stored tickets by that ID. Body/query owner IDs do not grant
+permission to read a different account's inbox.
+
+The frontend checks that a public owner exists before enabling submission, gives a
+saved confirmation, and prevents repeated pending submissions. The dashboard shows
+the owner's public link and stored tickets. DOM text nodes/`textContent` render
+customer messages literally, with CSS retaining line breaks. This is practical
+submission protection, not a guarantee of exactly-once delivery after network failure.
+
+Relevant course references remain `CourseProject2026.pdf`, pp. 1–2 (public ticket
+form, owner inbox, validation, persistence, and the helpdesk XSS/access-control focus);
+`4_6-JavaScript-Pattern.pdf`, pp. 20–21 (safe text/type checks); and
+`5_3-client-side-validation.pdf`, pp. 8–9, 15 (server revalidation and browser feedback).
+The primary references used for this phase are [OWASP authorization guidance](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html),
+[MDN textContent](https://developer.mozilla.org/en-US/docs/Web/API/Node/textContent#differences_from_innerhtml),
+[MDN constraint validation](https://developer.mozilla.org/en-US/docs/Web/HTML/Guides/Constraint_validation),
+and the [Node filesystem API](https://nodejs.org/docs/latest-v24.x/api/fs.html).
+
+### Phase D verification status
+
+The following browser/API checks passed using fictional data in isolated application
+copies. They record implementation verification, not a claim that the student has
+reviewed the code or completed the Windows walkthrough. No new packages were added.
+
+| Check | Result |
+| --- | --- |
+| Upgrade an existing Phase C account | Passed. Existing-format `users.json` remained byte-for-byte unchanged throughout feedback submission and restart; no ID migration or reset. |
+| Open a valid owner link anonymously | Passed. Metadata was exactly `{ "available": true }`; anonymous submission returned 201 without a session cookie. |
+| Create a real ticket and refresh the owner's inbox | Passed through the API and browser. IDs/dates, `New` status, and `not_analyzed` came from the server; forged client fields were ignored. Original spaces and line breaks were preserved. |
+| Resolve the public destination from the URL | Passed. The URL owner took precedence over a body owner ID and over the submitting browser's logged-in account. |
+| Isolate accounts A/B | Passed in separate API and browser contexts. Each saw only its own records, including with a forged owner query. No direct ticket-detail endpoint is exposed. |
+| Restart and log in again | Passed. Account and ticket files were byte-for-byte unchanged, public links remained valid, and credentials worked after in-memory sessions were lost. |
+| Validate feedback independently of the browser | Passed. Invalid types/categories, empty/short/whitespace-only messages, trimmed-length failures, and raw lengths above 2,000 UTF-16 code units returned 400. Bodies above the 10 KB parser limit returned 413. |
+| Handle missing, unknown, or unavailable public links | Passed. Generic/unknown/offline owner guidance appeared; an unknown owner returned 404 without creating a ticket file. Foreign Origin returned 403. |
+| Render customer text safely | Passed. Literal `<img...>` and `<script...>` text produced no inserted elements or dialogs. Newlines were retained. |
+| Prevent ordinary repeated pending submissions | Passed. Repeated submission while waiting created exactly one ticket; success reset the fields. Four separate concurrent valid submissions were all retained. |
+| Recover from browser submission/inbox failures | Passed. POST 500/offline failures retained input and showed no false success; inbox 500/retry kept logout and refresh usable. |
+| Preserve damaged storage and handle an actual write failure | Passed. Malformed JSON/record schemas caused safe GET/POST 500 responses without replacing the original. An API-level write-failure check also preserved the existing file. |
+| Simulate partial-write and rename failures | Passed in separate in-memory tests of the exact ticket module. Both preserved the original file and removed temporary data; these were simulations, not actual API rename failures. |
+| Check browser validation, labels, and responsive layout | Passed. Counter/native validation, label pairing, and JavaScript-disabled notices worked. Public feedback and the populated inbox fit 320/375/1,280 pixels, including a 2,000-character unbroken message; existing public/account pages also passed their 375/1,280-pixel regression checks. |
+| Recheck authentication and private-file exclusions | Passed. Login/logout, protected routes, and Origin regression checks remained valid. Direct JSON/source paths returned 404. |
+
+Local HTTP, single-process JSON storage, development MemoryStore, and the existing
+hosting/abuse-protection limits still apply. Ticket editing/deletion, status changes,
+replies, and live AI analysis remain later work. Phase D does not establish final-project completion.
+After reviewing and testing it, the required Phase F milestone walkthrough is a
+useful next checkpoint; Phase E AI remains optional until explicitly requested.
