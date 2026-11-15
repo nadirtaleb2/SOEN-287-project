@@ -46,13 +46,28 @@ app.use(session({
   }
 }));
 
+function isValidEmail(email) {
+  if (email.length > 254) {
+    return false;
+  }
+
+  // Match the ASCII email syntax used by HTML email inputs (see VERIFICATION.md).
+  const parts = email.split("@");
+  if (parts.length !== 2 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+$/i.test(parts[0])) {
+    return false;
+  }
+  return parts[1].split(".").every(function (label) {
+    return /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/i.test(label);
+  });
+}
+
 function validateCredentials(body) {
   if (!body || typeof body.email !== "string" || typeof body.password !== "string") {
     return "Please provide an email address and a password.";
   }
 
   const email = body.email.trim().toLowerCase();
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!isValidEmail(email)) {
     return "Please provide a valid email address.";
   }
 
@@ -167,8 +182,12 @@ app.use(function (error, req, res, next) {
   if (error.type === "entity.parse.failed") {
     return res.status(400).json({ message: "The request contains invalid JSON." });
   }
-  if (error.type === "entity.too.large") {
+  if (error.status === 413) {
     return res.status(413).json({ message: "This request is too large. Please use the account form." });
+  }
+  if (Number.isInteger(error.status) && error.status >= 400 && error.status < 500) {
+    // Keep the parser's client-error status without echoing request bodies or passwords.
+    return res.status(error.status).json({ message: "This request format is not supported. Please use the FeedDev forms." });
   }
   console.error("A request failed. Check local account storage and session configuration.");
   res.status(500).json({ message: "Unable to complete the request. Please try again later." });
