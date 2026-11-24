@@ -196,3 +196,85 @@ hosting/abuse-protection limits still apply. Ticket editing/deletion, status cha
 replies, and live AI analysis remain later work. Phase D does not establish final-project completion.
 After reviewing and testing it, the required Phase F milestone walkthrough is a
 useful next checkpoint; Phase E AI remains optional until explicitly requested.
+
+## Phase E addendum: manual Gemini feedback analysis
+
+Scope: extend the existing Phase D application for a local demonstration. The A–D
+sections above remain historical evidence; their statements about absent AI describe
+those earlier revisions. Phase E adds only owner-initiated Gemini analysis.
+
+### Implementation and primary references
+
+`POST /api/tickets/:id/analyze` checks the existing login session and stored ownership
+before making a provider request. An in-memory ticket-ID guard rejects an active
+duplicate with 409; successful stored results return with 200 without a new call.
+The provider receives only original message/category as untrusted analysis data.
+Neither anonymous submission nor dashboard loading/refresh triggers Gemini.
+
+The backend uses native Node `fetch()` with the supported `generateContent` REST API,
+one request, a 15-second timeout, and no automatic retry or paid-model fallback.
+`GEMINI_API_KEY` is server-only; `GEMINI_MODEL` defaults to the currently stable,
+free-tier-capable `gemini-3.5-flash-lite`. The app does not enable billing. Model/quota
+availability remains project-specific; an already paid project can charge for calls.
+
+Structured output is checked again on the server: exact fields `summary` and
+`nextStep` (nonempty strings up to 500 characters), `suggestedPriority` (exactly Low,
+Medium, High, or Critical), and `missingInfo` (zero to five nonempty strings of at
+most 250 characters). Saved AI states are `not_analyzed`, `analyzed`, and `ai_failed`.
+Failures have null/empty analysis fields and safe error text, never fabricated results.
+Suggested priority does not change real ticket status or establish a technical cause.
+
+After waiting for Gemini, the update helper rereads current JSON and replaces only
+the authorized ticket's `ai` object. This preserves feedback and other analyses saved
+during the wait. Original customer text remains intact, and the existing temporary
+write/rename approach is retained. Existing Phase D records remain supported.
+The frontend renders customer and AI text using safe DOM methods.
+
+Official Google references checked for this approach:
+
+- [REST quickstart](https://aistudio.google.com/docs/get-started?generate-content=true) and [generateContent API](https://aistudio.google.com/api-reference/generate-content/generate-content).
+- [Structured JSON output](https://aistudio.google.com/docs/structured-output?generate-content=true); schema use does not replace server type/length validation.
+- [API-key handling](https://aistudio.google.com/docs/api-key); configure a replacement privately on the user's computer, never the key shared in chat.
+- [Stable model](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite) and [free-tier pricing](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite).
+- [Rate limits](https://aistudio.google.com/docs/rate-limits), [project verification](https://aistudio.google.com/docs/verification#verify-project), [billing](https://aistudio.google.com/docs/billing#about-billing), and [API errors](https://aistudio.google.com/docs/api-errors?generate-content=true).
+- [Unpaid-service data use](https://aistudio.google.com/docs/terms#data-use-unpaid): prompts/outputs may be used to improve Google products and reviewed by people; use fictional, non-sensitive demonstration data.
+
+The existing course references for server validation, safe text rendering, HTTP,
+and ownership remain applicable. Gemini-specific APIs are additional official
+provider documentation, not material claimed to appear in the supplied lectures.
+
+### Phase E verification status
+
+`npm test` ran on Node.js 24.22.3: **42 tests passed, 0 failed, 0 skipped**
+(about 2.8 seconds), using Node's built-in runner and mocked provider responses.
+Browser checks used Chromium against the real app/HTML/API, with three mocked
+provider-fetch calls and zero live Gemini calls. Data was fictional and isolated.
+The final ordering checks also passed in Chromium and focused frontend probes.
+None of these results claims that the student has reviewed the code or completed
+their own Windows walkthrough.
+
+| Check | Result |
+| --- | --- |
+| Existing accounts and public feedback | Passed. Registration/login/logout, password hashes, protected GETs, and anonymous submission worked. New tickets were `not_analyzed`; submission made no AI call. |
+| Reject unauthorized analysis before contacting Gemini | Passed. Guest 401, foreign/unknown ticket 404, and foreign Origin 403 all made zero provider calls. |
+| Manually analyze the owner's ticket | Passed. Exactly the four validated result fields were stored in its AI data; original fields and the other owner's ticket were preserved. |
+| Reuse results and avoid automatic analysis | Passed. Cached success returned 200 without another call; page loading, refresh, and reload did not analyze tickets. |
+| Duplicate pending requests and newly submitted feedback | Passed. The active duplicate returned 409, and feedback submitted during the wait was retained. Browser loading/button guards worked. |
+| Concurrent different-ticket analysis | Passed. Two requests completed in reverse order and both saved results were retained. |
+| Read old/new states after restart | Passed. `not_analyzed`, `analyzed`, and `ai_failed` records stayed readable; login sessions were lost, as expected. |
+| Reject malformed/generated output | Passed. Blocked/truncated responses, invalid JSON, wrong/missing/extra keys, types, priorities, and output lengths were rejected safely. |
+| Missing key/configuration and prior features | Passed. Missing key returned 503 with zero fetches; normal feedback still worked. Configurable model was checked, and invalid model/path values returned 503 before fetch. |
+| Provider credentials, limits, and failures | Passed with mocks. Provider 400/401/402/403/404 mapped to 503; 429 stayed 429; provider 500/network failures became 502; timeout/abort became 504. Errors were sanitized. |
+| Failed analysis and intentional retry | Passed. Invalid output returned 502 and persisted failure without altering the message; quota failure returned 429. Retry required another click, with no automatic request. Arbitrary exception `publicMessage` values were ignored in favor of a generic 502. |
+| Storage and ownership changes while waiting | Passed. Rename failure returned 500, preserved original bytes, and removed temporary data. Ownership was rechecked before saving; changed ownership returned 404 without reviving a ticket. Corrupt JSON returned 500 unchanged. |
+| Browser loading, cache, and error recovery | Passed. The real dashboard showed manual loading and saved/cached results after reload; 429 and invalid-output failures showed readable Retry behavior without changing original feedback. |
+| Safe text and prompt boundaries | Passed for application controls. HTML-looking feedback and AI summary/questions remained literal, with no inserted elements or script execution. Input was treated as analysis data; these mocks do not establish live-model prompt-injection immunity. |
+| Phone/desktop layout and logout | Passed. Public feedback and dashboard fit 320/375/1,280-pixel viewports; logout restored 401 for protected API access. |
+| REST request and secret handling | Passed with mocks. Configured model, structured response schema, minimal message/category data, timeout/error handling, and sanitized responses were checked; no live key was used. |
+| Stale inbox refresh versus a newer analysis result | Passed in Chromium and focused frontend probes. Analyze waited for a held inbox GET; Refresh waited during analysis and the active Analyze button stayed disabled. Success remained visible and reloaded from cache. Different-ticket analyses remain permitted in parallel. |
+
+Live Google behavior, account eligibility, actual quota, and the quality of a generated
+recommendation remain unverified until a secure, intentional smoke test is performed.
+Mock tests can check application controls and prompt construction; they cannot prove
+that every model answer will resist every prompt injection or be factually correct.
+No public deployment, ticket management, replies, or subsequent phase is included.
