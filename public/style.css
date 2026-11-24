@@ -180,3 +180,16 @@ textarea:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.ai-analysis {
+  margin: 1rem 0;
+  padding-left: 1rem;
+  border-left: 3px solid #174ea6;
+}
+
+.ai-analysis p,
+.ai-analysis li,
+.analysis-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
