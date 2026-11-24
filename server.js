@@ -4,12 +4,15 @@ const crypto = require("crypto");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
 const { readUsers, saveUsers, findUserByEmail } = require("./users");
-const { readTickets, saveTicket, ticketCategories } = require("./tickets");
-require("dotenv").config({ quiet: true });
+const { readTickets, saveTicket, updateTicketAI, ticketCategories } = require("./tickets");
+const ai = require("./ai");
+require("dotenv").config({ path: path.join(__dirname, ".env"), quiet: true });
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
 const sessionSecret = process.env.SESSION_SECRET;
+// In-memory protection for simultaneous clicks in this single-process local demo.
+const activeAnalyses = new Set();
 
 if (!Number.isInteger(port) || port < 1 || port > 65535) {
   console.error("PORT must be a number between 1 and 65535.");
@@ -229,6 +232,53 @@ app.get("/api/tickets", requireLogin, function (req, res) {
   res.json({ tickets: ownTickets.reverse() });
 });
 
+app.post("/api/tickets/:ticketId/analyze", requireLogin, async function (req, res) {
+  const ticket = readTickets().find(function (savedTicket) {
+    return savedTicket.id === req.params.ticketId && savedTicket.ownerId === req.user.id;
+  });
+  // Use the same response for missing and foreign tickets. Neither may call Gemini.
+  if (!ticket) {
+    return res.status(404).json({ message: "This ticket was not found in your inbox." });
+  }
+  if (ticket.ai.state === "analyzed") {
+    return res.json({ message: "Saved AI analysis loaded.", ticket: ticket });
+  }
+  if (activeAnalyses.has(ticket.id)) {
+    return res.status(409).json({ message: "This ticket is already being analyzed. Wait, then refresh your inbox." });
+  }
+
+  activeAnalyses.add(ticket.id);
+  try {
+    let savedAI;
+    let status = 200;
+    let message = "AI analysis saved.";
+    try {
+      const analysis = await ai.analyzeFeedback({ category: ticket.category, message: ticket.message });
+      if (!ai.isValidAnalysis(analysis)) {
+        throw new Error("Invalid analysis.");
+      }
+      savedAI = { state: "analyzed", ...analysis };
+    } catch (error) {
+      // Only our controlled messages can reach the browser or the local JSON file.
+      const failure = ai.getFailureDetails(error);
+      status = failure.status;
+      message = failure.message;
+      savedAI = {
+        state: "ai_failed", summary: null, suggestedPriority: null,
+        missingInfo: [], nextStep: null, error: message
+      };
+    }
+    // Persistence errors go to the normal error handler, without a second write.
+    const updated = updateTicketAI(ticket.id, req.user.id, savedAI);
+    if (!updated) {
+      return res.status(404).json({ message: "This ticket was not found in your inbox." });
+    }
+    res.status(status).json({ message: message, ticket: updated });
+  } finally {
+    activeAnalyses.delete(ticket.id);
+  }
+});
+
 app.get("/dashboard", requireLogin, function (req, res) {
   res.set("Cache-Control", "no-store");
   res.sendFile(path.join(__dirname, "views", "dashboard.html"));
@@ -255,6 +305,11 @@ app.use(function (error, req, res, next) {
   res.status(500).json({ message: "Unable to complete the request. Please try again later." });
 });
 
-app.listen(port, "127.0.0.1", function () {
-  console.log("FeedDev is running at http://localhost:" + port);
-});
+// Requiring the app lets Node's tests start an isolated server without launching this one.
+if (require.main === module) {
+  app.listen(port, "127.0.0.1", function () {
+    console.log("FeedDev is running at http://localhost:" + port);
+  });
+}
+
+module.exports = app;

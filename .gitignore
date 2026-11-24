@@ -9,6 +9,10 @@ node_modules/
 data/*.json
 data/*.tmp
 
+# Tests use disposable copies; never commit their account data or settings.
+.test-tmp-*/
+test-tmp-*/
+
 *.log
 .DS_Store
 Thumbs.db

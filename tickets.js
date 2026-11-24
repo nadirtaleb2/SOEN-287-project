@@ -1,10 +1,29 @@
 const fs = require("fs");
 const path = require("path");
+const { isValidAnalysis } = require("./ai");
 
 const dataDirectory = path.join(__dirname, "data");
 const ticketsFile = path.join(dataDirectory, "tickets.json");
 const ticketCategories = ["Bug", "Feature request", "Usability", "Other"];
 const ticketStatuses = ["New", "In Review", "Planned", "Completed"];
+
+function isValidAI(ai) {
+  if (!ai || typeof ai !== "object" || Array.isArray(ai)) {
+    return false;
+  }
+  if (ai.state === "analyzed") {
+    // The saved state wraps the same four fields validated at the Gemini boundary.
+    const { state, ...analysis } = ai;
+    return isValidAnalysis(analysis);
+  }
+  const isEmpty = ai.summary === null && ai.suggestedPriority === null &&
+    Array.isArray(ai.missingInfo) && ai.missingInfo.length === 0 && ai.nextStep === null;
+  if (ai.state === "not_analyzed") {
+    return isEmpty;
+  }
+  return ai.state === "ai_failed" && isEmpty && typeof ai.error === "string" &&
+    ai.error.trim().length > 0 && ai.error.length <= 500;
+}
 
 function readTickets() {
   if (!fs.existsSync(ticketsFile)) {
@@ -19,7 +38,7 @@ function readTickets() {
       typeof ticket.message !== "string" || ticket.message.trim().length < 10 ||
       ticket.message.length > 2000 || !ticketCategories.includes(ticket.category) ||
       !ticketStatuses.includes(ticket.status) || typeof ticket.createdAt !== "string" ||
-      Number.isNaN(Date.parse(ticket.createdAt)) || !ticket.ai || ticket.ai.state !== "not_analyzed";
+      Number.isNaN(Date.parse(ticket.createdAt)) || !isValidAI(ticket.ai);
   })) {
     throw new Error("The local ticket file has an invalid format.");
   }
@@ -30,6 +49,28 @@ function saveTicket(ticket) {
   // Keep read/append/write together, without an async wait, for this single-process demo.
   const tickets = readTickets();
   tickets.push(ticket);
+  writeTickets(tickets);
+}
+
+function updateTicketAI(ticketId, ownerId, ai) {
+  if (!isValidAI(ai)) {
+    throw new Error("The AI data has an invalid format.");
+  }
+  // Gemini awaited a network response. Read again so new feedback is never lost.
+  const tickets = readTickets();
+  const ticket = tickets.find(function (savedTicket) {
+    return savedTicket.id === ticketId && savedTicket.ownerId === ownerId;
+  });
+  if (!ticket) {
+    return null;
+  }
+  ticket.ai = ai;
+  // Only this ticket's AI fields change; its original text and real status stay intact.
+  writeTickets(tickets);
+  return ticket;
+}
+
+function writeTickets(tickets) {
   fs.mkdirSync(dataDirectory, { recursive: true });
   const temporaryFile = ticketsFile + ".tmp";
 
@@ -44,4 +85,4 @@ function saveTicket(ticket) {
   }
 }
 
-module.exports = { readTickets, saveTicket, ticketCategories };
+module.exports = { readTickets, saveTicket, updateTicketAI, ticketCategories };
