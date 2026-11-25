@@ -4,7 +4,10 @@ const crypto = require("crypto");
 const session = require("express-session");
 const bcrypt = require("bcryptjs");
 const { readUsers, saveUsers, findUserByEmail } = require("./users");
-const { readTickets, saveTicket, updateTicketAI, ticketCategories } = require("./tickets");
+const {
+  readTickets, saveTicket, updateTicketStatus, deleteTicket, updateTicketAI,
+  ticketCategories, ticketStatuses
+} = require("./tickets");
 const ai = require("./ai");
 require("dotenv").config({ path: path.join(__dirname, ".env"), quiet: true });
 
@@ -91,6 +94,16 @@ function validateFeedback(body) {
   }
   if (body.message.trim().length < 10 || body.message.length > 2000) {
     return "Use 10–2,000 characters. Spaces at the beginning and end do not satisfy the minimum.";
+  }
+  return null;
+}
+
+function validateTicketUpdate(body) {
+  // PATCH edits status only. Reject extra fields instead of copying a browser object.
+  if (!body || typeof body !== "object" || Array.isArray(body) ||
+      Object.keys(body).length !== 1 || !Object.hasOwn(body, "status") ||
+      typeof body.status !== "string" || !ticketStatuses.includes(body.status)) {
+    return "Send only a status: New, In Review, Planned, or Completed.";
   }
   return null;
 }
@@ -230,6 +243,34 @@ app.get("/api/tickets", requireLogin, function (req, res) {
     return ticket.ownerId === req.user.id;
   });
   res.json({ tickets: ownTickets.reverse() });
+});
+
+app.patch("/api/tickets/:ticketId", requireLogin, function (req, res) {
+  const ticket = readTickets().find(function (savedTicket) {
+    return savedTicket.id === req.params.ticketId && savedTicket.ownerId === req.user.id;
+  });
+  // A foreign ticket and a missing ticket have the same response.
+  if (!ticket) {
+    return res.status(404).json({ message: "This ticket was not found in your inbox." });
+  }
+  const errorMessage = validateTicketUpdate(req.body);
+  if (errorMessage) {
+    return res.status(400).json({ message: errorMessage });
+  }
+  const updated = updateTicketStatus(ticket.id, req.user.id, req.body.status);
+  if (!updated) {
+    return res.status(404).json({ message: "This ticket was not found in your inbox." });
+  }
+  res.json({ message: "Ticket status saved.", ticket: updated });
+});
+
+app.delete("/api/tickets/:ticketId", requireLogin, function (req, res) {
+  // Session identity and the URL select one record; request-body IDs have no authority.
+  const deleted = deleteTicket(req.params.ticketId, req.user.id);
+  if (!deleted) {
+    return res.status(404).json({ message: "This ticket was not found in your inbox." });
+  }
+  res.json({ message: "Ticket deleted.", ticketId: deleted.id });
 });
 
 app.post("/api/tickets/:ticketId/analyze", requireLogin, async function (req, res) {

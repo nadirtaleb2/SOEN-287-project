@@ -52,6 +52,37 @@ function saveTicket(ticket) {
   writeTickets(tickets);
 }
 
+function updateTicketStatus(ticketId, ownerId, status) {
+  if (!ticketStatuses.includes(status)) {
+    throw new Error("The ticket status is invalid.");
+  }
+  // Change one allowed field in fresh data, preserving the original message and AI.
+  const tickets = readTickets();
+  const ticket = tickets.find(function (savedTicket) {
+    return savedTicket.id === ticketId && savedTicket.ownerId === ownerId;
+  });
+  if (!ticket) {
+    return null;
+  }
+  ticket.status = status;
+  writeTickets(tickets);
+  return ticket;
+}
+
+function deleteTicket(ticketId, ownerId) {
+  // Match both ID and owner again at the storage boundary, not a browser owner ID.
+  const tickets = readTickets();
+  const index = tickets.findIndex(function (ticket) {
+    return ticket.id === ticketId && ticket.ownerId === ownerId;
+  });
+  if (index === -1) {
+    return null;
+  }
+  const deleted = tickets.splice(index, 1)[0];
+  writeTickets(tickets);
+  return deleted;
+}
+
 function updateTicketAI(ticketId, ownerId, ai) {
   if (!isValidAI(ai)) {
     throw new Error("The AI data has an invalid format.");
@@ -85,4 +116,7 @@ function writeTickets(tickets) {
   }
 }
 
-module.exports = { readTickets, saveTicket, updateTicketAI, ticketCategories };
+module.exports = {
+  readTickets, saveTicket, updateTicketStatus, deleteTicket, updateTicketAI,
+  ticketCategories, ticketStatuses
+};
