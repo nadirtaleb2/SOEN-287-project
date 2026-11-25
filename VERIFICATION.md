@@ -331,7 +331,7 @@ API/provider behavior; browser UI checks are separate, not part of that count.
 
 Chromium exercised the real app/HTML/API with isolated fictional data and one mocked
 Gemini call, zero live calls. A full server-process restart reused the same fixture;
-its JSON stayed byte-for-byte unchanged and the browser could log in again. Separate
+its saved records remained unchanged and the browser could log in again. Separate
 frontend probes covered prior Phase E behavior plus filters, drafts, network/non-JSON
 failures, 400/404/409/500/401 responses, focus, and busy controls. These checks require
 no new application/UI-test dependency and do not claim the student has reviewed the code.
