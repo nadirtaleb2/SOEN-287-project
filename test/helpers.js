@@ -43,7 +43,10 @@ async function createTestApp(t) {
     const headers = { Origin: "http://localhost:3000", ...options.headers };
     if (options.cookie) headers.Cookie = options.cookie;
     const init = { method: options.method || "GET", headers, redirect: "manual" };
-    if (options.body !== undefined) {
+    if (options.rawBody !== undefined) {
+      headers["Content-Type"] = "application/json";
+      init.body = options.rawBody;
+    } else if (options.body !== undefined) {
       headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(options.body);
     }

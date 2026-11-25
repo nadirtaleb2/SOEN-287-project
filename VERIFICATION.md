@@ -278,3 +278,84 @@ recommendation remain unverified until a secure, intentional smoke test is perfo
 Mock tests can check application controls and prompt construction; they cannot prove
 that every model answer will resist every prompt injection or be factually correct.
 No public deployment, ticket management, replies, or subsequent phase is included.
+
+## Phase F addendum: owner ticket management
+
+Scope: status updates, confirmed deletion, status/category filters, and a dashboard
+Create ticket link to the existing public form. No notes or reply drafts are included.
+The A–E sections above remain historical records; their earlier statements about
+absent ticket management do not describe the current Phase F extension.
+
+### Course interpretation and implementation
+
+The previously read `CourseProject2026.pdf` p. 1 requires an authenticated dashboard
+where a signed-in user manages their own data “(create, read, update, delete).”
+The dashboard's Create ticket action reuses its owner-specific public form; it does
+not introduce a second form or create endpoint. This is an application-workflow
+interpretation of that wording, not a claim the outline explicitly exempts Create
+from the dashboard. Status editing is a genuine Update operation; original customer
+messages and AI suggestions remain unchanged. Replies remain a separate gap against
+the helpdesk description (outline p. 2) and submitted proposal (p. 1).
+
+This phase uses the course mappings established in the earlier audit: forms and
+labels, simple CSS/viewport/Flexbox, arrays and functions, DOM text/events, and server
+revalidation. It does not claim fresh PDF retrieval or invented Express lecture
+coverage. PATCH/DELETE and the existing filesystem helpers are implementation APIs:
+[MDN PATCH](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods/PATCH),
+[MDN DELETE](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods/DELETE),
+[Express request-body validation](https://expressjs.com/en/5x/api/request/#req.body),
+[OWASP authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html),
+and the [Node filesystem API](https://nodejs.org/docs/latest-v24.x/api/fs.html) provide
+relevant method, per-request access, and persistence guidance.
+
+`PATCH /api/tickets/:ticketId` accepts exactly one editable field, `status`, with a
+value from `New`, `In Review`, `Planned`, or `Completed`. Both it and
+`DELETE /api/tickets/:ticketId` require the existing login/session protection and
+verify stored ownership before changing data. PATCH checks ownership before its
+editable-body validation. Expected responses are 200 on success; 401 for no login;
+403 for a rejected Origin; consistent 404 for missing/foreign records; 400 for an
+invalid PATCH body; and a safe 500 for storage failure. Existing parser limits apply.
+
+`updateTicketStatus()` and `deleteTicket()` reread the latest JSON, check the matching
+owner/ID, and save through the existing temporary-file/rename helper. The schema and
+old AI states remain compatible. Status updates preserve AI results; Gemini's own
+fresh-read update preserves a newer status and does not resurrect a deleted ticket.
+Filters operate only on the already authorized client array, and never write records
+or contact Gemini. All customer/AI text continues to use safe DOM rendering.
+
+### Phase F verification status
+
+`npm test` passed **50 tests, 0 failed, 0 skipped** on Node.js 24.22.3 (about four
+seconds): the earlier 42 tests plus eight CRUD tests. These built-in tests cover
+API/provider behavior; browser UI checks are separate, not part of that count.
+
+Chromium exercised the real app/HTML/API with isolated fictional data and one mocked
+Gemini call, zero live calls. A full server-process restart reused the same fixture;
+its JSON stayed byte-for-byte unchanged and the browser could log in again. Separate
+frontend probes covered prior Phase E behavior plus filters, drafts, network/non-JSON
+failures, 400/404/409/500/401 responses, focus, and busy controls. These checks require
+no new application/UI-test dependency and do not claim the student has reviewed the code.
+
+| Check | Result |
+| --- | --- |
+| Existing account/authentication/public owner verification and anonymous ticket creation | Passed in built-in tests and Chromium. Register/login/logout and public creation remained functional. |
+| Dashboard Create ticket link | Passed in Chromium. Its URL selected the signed-in owner's existing public form. |
+| Owner status saving and persistence | Passed. API tests covered every allowed status; browser Save, keyboard selection/Tab/Enter, and restart retained `In Review`. |
+| Preserve original fields and AI data | Passed. All three AI states retained identical non-status fields, other records, and users. Browser status saving after analysis preserved original text and all four AI fields. |
+| Delete only the selected owned ticket and persist it | Passed. Tests and browser deletion removed one ticket; reload/restart retained the other records and left the deleted feature ticket absent. |
+| Cancel or fail deletion safely | Passed in Chromium. Cancel left storage unchanged; an intercepted DELETE 500 kept the card and restored controls. A deliberate retry then deleted successfully. |
+| Authentication, Origin, and ownership | Passed. Guest PATCH/DELETE returned 401; rejected Origin returned 403; missing/foreign records consistently returned 404. A second browser account saw an empty inbox and could not modify A's ticket. |
+| Editable-body validation | Passed. Null/array/primitive bodies, extra owner/ID/AI/prototype fields, invalid statuses, and malformed JSON returned 400; oversized bodies returned 413. Stored bytes did not change. |
+| Storage failure and corrupt-file recovery | Passed. Simulated rename failures returned 500, preserved original bytes, removed temporary files, and allowed manual retry. Malformed stored JSON returned 500 unchanged; restoration recovered normal behavior. |
+| Save status while Gemini is waiting | Passed in the API test. The eventual fresh AI update retained the newer status. Browser Save/Delete were disabled during its active analysis request. |
+| Delete while Gemini is waiting | Passed in the API test. The late analysis save returned 404 and did not resurrect the deleted ticket. |
+| Status/category filters and empty state | Passed in Chromium/probes. Both filters combined with AND, matched the expected records, showed an empty result, and restored all records when cleared. |
+| Display-only filters and no automatic AI | Passed. Filtering left JSON unchanged and made zero Gemini calls. Status/deletion API tests also made no AI calls. |
+| Busy controls, drafts, and failure recovery | Passed. Saving one card retained another card's draft. PATCH 500 kept the old saved heading, selected draft, and enabled Save; manual retry worked. Focus/conflicting actions and network/non-JSON/error responses passed the focused probes. |
+| Safe text rendering | Passed in Chromium. HTML-looking original feedback and AI summary produced no inserted executable elements or JavaScript execution. |
+| Labels, keyboard, responsive layout, and prior Gemini | Passed. Every select had a label, keyboard Save worked, and 320/375/1,280-pixel layouts fit even a 2,000-character unbroken message. Manual analysis displayed four fields; cached analysis and edited status persisted through process restart with no new Gemini call. |
+
+No new framework, database, session design, configuration reset, or dependency is
+needed. One-process JSON/MemoryStore/local-HTTP limitations still apply. Customer
+replies, deployment, report/AI-collaboration examples, final tagging, and code defense
+remain later work. This phase does not certify completion of the final project.

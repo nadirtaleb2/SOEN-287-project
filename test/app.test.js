@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const { createTestApp, exampleAnalysis } = require("./helpers");
 
-test("FeedDev authentication, ownership, persistence, and manual AI workflow", async function (t) {
+test("FeedDev authentication, ownership, persistence, AI, and ticket management", async function (t) {
   const fixture = await createTestApp(t);
   const { request } = fixture;
   const password = "demo-password-123";
@@ -299,10 +299,219 @@ test("FeedDev authentication, ownership, persistence, and manual AI workflow", a
     }
   });
 
+  await t.test("status updates preserve all other fields for each AI state and survive restart", async function (t) {
+    const call = t.mock.method(fixture.ai, "analyzeFeedback", function () { throw new Error("Status changes must not call Gemini"); });
+    const cases = [
+      { state: "not_analyzed", status: "In Review" },
+      { state: "analyzed", status: "Planned" },
+      { state: "ai_failed", status: "Completed" }
+    ];
+    const otherId = await submit(secondId);
+    const otherBefore = stored(otherId);
+    const accountsBefore = fs.readFileSync(fixture.usersFile, "utf8");
+    for (const entry of cases) {
+      entry.id = await submit(ownerId, "Original " + entry.state + " feedback with <b>literal HTML</b>.");
+      if (entry.state === "analyzed") {
+        fixture.tickets.updateTicketAI(entry.id, ownerId, { state: "analyzed", ...exampleAnalysis });
+      } else if (entry.state === "ai_failed") {
+        fixture.tickets.updateTicketAI(entry.id, ownerId, {
+          state: "ai_failed", summary: null, suggestedPriority: null,
+          missingInfo: [], nextStep: null, error: "The demo analysis was unavailable."
+        });
+      }
+      const before = stored(entry.id);
+      for (const status of ["New", "In Review", "Planned", "Completed", entry.status]) {
+        const result = await request("/api/tickets/" + entry.id, { method: "PATCH", cookie: ownerCookie, body: { status } });
+        assert.equal(result.status, 200);
+        assert.equal(result.data.message, "Ticket status saved.");
+        assert.deepEqual(result.data.ticket, { ...before, status });
+        assert.deepEqual(stored(entry.id), { ...before, status });
+      }
+    }
+    assert.deepEqual(stored(otherId), otherBefore);
+    assert.equal(fs.readFileSync(fixture.usersFile, "utf8"), accountsBefore);
+    assert.equal(call.mock.callCount(), 0);
+    await fixture.restart();
+    ownerCookie = await login("owner@example.test");
+    secondCookie = await login("second@example.test");
+    for (const entry of cases) {
+      assert.equal(stored(entry.id).status, entry.status);
+      assert.equal(stored(entry.id).ai.state, entry.state);
+    }
+  });
+
+  await t.test("status updates reject invalid bodies and forbidden fields without modifying storage", async function (t) {
+    const call = t.mock.method(fixture.ai, "analyzeFeedback", function () { throw new Error("Invalid updates must not call Gemini"); });
+    const id = await submit(ownerId);
+    const route = "/api/tickets/" + id;
+    const before = fs.readFileSync(fixture.ticketsFile, "utf8");
+    const invalidBodies = [
+      {}, null, [], "Completed", 12, true,
+      { status: "" }, { status: "new" }, { status: "Closed" }, { status: " In Review " },
+      { status: null }, { status: 12 }, { status: [] }, { status: {} },
+      { status: "Completed", ownerId: secondId }, { status: "Completed", message: "Replacement feedback" },
+      { status: "Completed", category: "Other" }, { status: "Completed", id: "replacement-id" },
+      { status: "Completed", createdAt: "2000-01-01" }, { status: "Completed", ai: { state: "analyzed" } },
+      JSON.parse('{"status":"Completed","__proto__":{"ownerId":"forged"}}')
+    ];
+    for (const body of invalidBodies) {
+      assert.equal((await request(route, { method: "PATCH", cookie: ownerCookie, body })).status, 400);
+      assert.equal(fs.readFileSync(fixture.ticketsFile, "utf8"), before);
+    }
+    assert.equal((await request(route, { method: "PATCH", cookie: ownerCookie })).status, 400);
+    assert.equal((await request(route, { method: "PATCH", cookie: ownerCookie, rawBody: '{"status":' })).status, 400);
+    assert.equal((await request(route, { method: "PATCH", cookie: ownerCookie, body: { status: "New", message: "x".repeat(11000) } })).status, 413);
+    assert.equal(fs.readFileSync(fixture.ticketsFile, "utf8"), before);
+    assert.equal(call.mock.callCount(), 0);
+  });
+
+  await t.test("only an authenticated owner using this site's Origin can change or delete a ticket", async function (t) {
+    const call = t.mock.method(fixture.ai, "analyzeFeedback", function () { throw new Error("CRUD must not call Gemini"); });
+    const id = await submit(ownerId);
+    const route = "/api/tickets/" + id;
+    const before = fs.readFileSync(fixture.ticketsFile, "utf8");
+    for (const method of ["PATCH", "DELETE"]) {
+      assert.equal((await request(route, { method, body: { status: "Completed" } })).status, 401);
+      const foreign = await request(route + "?ownerId=" + ownerId, {
+        method, cookie: secondCookie, body: { status: "Completed", ownerId }
+      });
+      assert.equal(foreign.status, 404);
+      const missing = await request("/api/tickets/nonexistent", { method, cookie: ownerCookie, body: { status: "Completed" } });
+      assert.equal(missing.status, 404);
+      assert.deepEqual(foreign.data, missing.data);
+      assert.equal((await request(route, {
+        method, cookie: ownerCookie, body: { status: "Completed" }, headers: { Origin: "https://other.example" }
+      })).status, 403);
+    }
+    // Ownership is checked before validating a parsed status body.
+    assert.equal((await request(route, { method: "PATCH", cookie: secondCookie, body: {} })).status, 404);
+    assert.equal(fs.readFileSync(fixture.ticketsFile, "utf8"), before);
+    assert.equal(call.mock.callCount(), 0);
+  });
+
+  await t.test("deleting removes exactly one owned record and persists without changing other accounts or feedback", async function (t) {
+    const call = t.mock.method(fixture.ai, "analyzeFeedback", function () { throw new Error("Deletion must not call Gemini"); });
+    const id = await submit(ownerId);
+    fixture.tickets.updateTicketAI(id, ownerId, { state: "analyzed", ...exampleAnalysis });
+    await submit(ownerId, "Keep this other feedback belonging to the same developer.");
+    await submit(secondId, "Keep this feedback belonging to a different developer.");
+    const before = fixture.tickets.readTickets();
+    const accountsBefore = fs.readFileSync(fixture.usersFile, "utf8");
+    const result = await request("/api/tickets/" + id + "?ownerId=" + secondId, { method: "DELETE", cookie: ownerCookie });
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.data, { message: "Ticket deleted.", ticketId: id });
+    assert.deepEqual(fixture.tickets.readTickets(), before.filter(function (ticket) { return ticket.id !== id; }));
+    const saved = fs.readFileSync(fixture.ticketsFile, "utf8");
+    assert.equal((await request("/api/tickets/" + id, { method: "DELETE", cookie: ownerCookie })).status, 404);
+    assert.equal((await request("/api/tickets/" + id, { method: "PATCH", cookie: ownerCookie, body: { status: "New" } })).status, 404);
+    assert.equal(fs.readFileSync(fixture.ticketsFile, "utf8"), saved);
+    assert.equal(fs.readFileSync(fixture.usersFile, "utf8"), accountsBefore);
+    assert.equal(call.mock.callCount(), 0);
+    await fixture.restart();
+    ownerCookie = await login("owner@example.test");
+    secondCookie = await login("second@example.test");
+    assert.equal(stored(id), undefined);
+    assert.deepEqual(fixture.tickets.readTickets(), before.filter(function (ticket) { return ticket.id !== id; }));
+  });
+
+  await t.test("an AI response preserves a status saved while Gemini was waiting", async function (t) {
+    const id = await submit(ownerId);
+    const before = stored(id);
+    let release, started;
+    const pending = new Promise(function (resolve) { release = resolve; });
+    const entered = new Promise(function (resolve) { started = resolve; });
+    const call = t.mock.method(fixture.ai, "analyzeFeedback", function () { started(); return pending; });
+    const analysisRequest = request("/api/tickets/" + id + "/analyze", { method: "POST", cookie: ownerCookie });
+    await entered;
+    try {
+      const changed = await request("/api/tickets/" + id, { method: "PATCH", cookie: ownerCookie, body: { status: "Planned" } });
+      assert.equal(changed.status, 200);
+      release(exampleAnalysis);
+      const result = await analysisRequest;
+      assert.equal(result.status, 200);
+      assert.equal(result.data.ticket.status, "Planned");
+      assert.deepEqual(stored(id), { ...before, status: "Planned", ai: { state: "analyzed", ...exampleAnalysis } });
+      assert.equal(call.mock.callCount(), 1);
+    } finally {
+      release(exampleAnalysis);
+      await analysisRequest;
+    }
+  });
+
+  await t.test("an AI response cannot recreate a ticket deleted while Gemini was waiting", async function (t) {
+    const id = await submit(ownerId);
+    let release, started;
+    const pending = new Promise(function (resolve) { release = resolve; });
+    const entered = new Promise(function (resolve) { started = resolve; });
+    const call = t.mock.method(fixture.ai, "analyzeFeedback", function () { started(); return pending; });
+    const analysisRequest = request("/api/tickets/" + id + "/analyze", { method: "POST", cookie: ownerCookie });
+    await entered;
+    try {
+      assert.equal((await request("/api/tickets/" + id, { method: "DELETE", cookie: ownerCookie })).status, 200);
+      const afterDeletion = fs.readFileSync(fixture.ticketsFile, "utf8");
+      release(exampleAnalysis);
+      const result = await analysisRequest;
+      assert.equal(result.status, 404);
+      assert.equal(result.data.ticket, undefined);
+      assert.equal(stored(id), undefined);
+      assert.equal(fs.readFileSync(fixture.ticketsFile, "utf8"), afterDeletion);
+      assert.equal(call.mock.callCount(), 1);
+    } finally {
+      release(exampleAnalysis);
+      await analysisRequest;
+    }
+  });
+
+  await t.test("status and delete write failures preserve saved bytes and allow a later manual retry", async function (t) {
+    const call = t.mock.method(fixture.ai, "analyzeFeedback", function () { throw new Error("CRUD must not call Gemini"); });
+    t.mock.method(console, "error", function () {});
+    for (const method of ["PATCH", "DELETE"]) {
+      const id = await submit(ownerId);
+      const before = fs.readFileSync(fixture.ticketsFile, "utf8");
+      const failingWrite = t.mock.method(fs, "renameSync", function () { throw new Error("PRIVATE simulated rename failure"); });
+      const options = { method, cookie: ownerCookie };
+      if (method === "PATCH") options.body = { status: "Completed" };
+      const result = await request("/api/tickets/" + id, options);
+      assert.equal(result.status, 500);
+      assert.equal(result.text.includes("PRIVATE"), false);
+      assert.equal(fs.readFileSync(fixture.ticketsFile, "utf8"), before);
+      assert.equal(fs.existsSync(fixture.ticketsFile + ".tmp"), false);
+      failingWrite.mock.restore();
+      assert.equal((await request("/api/tickets/" + id, options)).status, 200);
+      if (method === "PATCH") assert.equal(stored(id).status, "Completed");
+      else assert.equal(stored(id), undefined);
+    }
+    assert.equal(call.mock.callCount(), 0);
+  });
+
+  await t.test("status and delete parse failures preserve malformed storage until it is repaired", async function (t) {
+    const id = await submit(ownerId);
+    const before = fs.readFileSync(fixture.ticketsFile, "utf8");
+    const malformed = "{ PRIVATE malformed saved ticket JSON";
+    const call = t.mock.method(fixture.ai, "analyzeFeedback", function () { throw new Error("CRUD must not call Gemini"); });
+    t.mock.method(console, "error", function () {});
+    fs.writeFileSync(fixture.ticketsFile, malformed);
+    try {
+      for (const method of ["PATCH", "DELETE"]) {
+        const result = await request("/api/tickets/" + id, { method, cookie: ownerCookie, body: { status: "New" } });
+        assert.equal(result.status, 500);
+        assert.equal(result.text.includes("PRIVATE"), false);
+        assert.equal(fs.readFileSync(fixture.ticketsFile, "utf8"), malformed);
+      }
+    } finally {
+      fs.writeFileSync(fixture.ticketsFile, before);
+    }
+    assert.equal((await request("/api/tickets/" + id, { method: "PATCH", cookie: ownerCookie, body: { status: "Planned" } })).status, 200);
+    assert.equal((await request("/api/tickets/" + id, { method: "DELETE", cookie: ownerCookie })).status, 200);
+    assert.equal(call.mock.callCount(), 0);
+  });
+
   await t.test("logout still removes access to private endpoints", async function () {
     assert.equal((await request("/api/logout", { method: "POST", cookie: ownerCookie })).status, 200);
     assert.equal((await request("/api/me", { cookie: ownerCookie })).status, 401);
     assert.equal((await request("/api/tickets", { cookie: ownerCookie })).status, 401);
     assert.equal((await request("/api/tickets/" + ticketId + "/analyze", { method: "POST", cookie: ownerCookie })).status, 401);
+    assert.equal((await request("/api/tickets/" + ticketId, { method: "PATCH", cookie: ownerCookie, body: { status: "Completed" } })).status, 401);
+    assert.equal((await request("/api/tickets/" + ticketId, { method: "DELETE", cookie: ownerCookie })).status, 401);
   });
 });
