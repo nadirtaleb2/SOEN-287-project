@@ -27,7 +27,7 @@
       <label for="feedback-link">Share this feedback link</label>
       <input id="feedback-link" type="text" readonly>
       <p class="hint">Customers do not need an account to submit feedback.</p>
-      <p><a id="open-feedback-link" target="_blank" rel="noopener" hidden>Open public form</a></p>
+      <p><a id="open-feedback-link" target="_blank" rel="noopener" hidden>Create ticket</a></p>
     </section>
 
     <section aria-labelledby="inbox-heading">
@@ -36,7 +36,30 @@
         category to Google's Gemini. The results are suggestions: review them
         before acting. Use fictional test feedback and avoid personal or
         confidential information.</p>
+      <div class="ticket-filters">
+        <div class="field">
+          <label for="status-filter">Filter by status</label>
+          <select id="status-filter" disabled>
+            <option value="">All statuses</option>
+            <option value="New">New</option>
+            <option value="In Review">In Review</option>
+            <option value="Planned">Planned</option>
+            <option value="Completed">Completed</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="category-filter">Filter by category</label>
+          <select id="category-filter" disabled>
+            <option value="">All categories</option>
+            <option value="Bug">Bug</option>
+            <option value="Feature request">Feature request</option>
+            <option value="Usability">Usability</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
       <button id="refresh-tickets" type="button" disabled>Refresh inbox</button>
+      <p id="ticket-action-message" class="notice" role="status" hidden></p>
       <p id="inbox-message" class="notice" role="status">Your inbox will load after your account is checked.</p>
       <ul id="ticket-list" class="ticket-list"></ul>
     </section>

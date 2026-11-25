@@ -193,3 +193,18 @@ textarea:focus-visible {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.ticket-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.ticket-filters .field {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.ticket-controls {
+  margin: 1rem 0;
+}
