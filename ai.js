@@ -1,6 +1,9 @@
 // Gemini runs on the server. Only this ticket's category and message are sent.
 const priorities = ["Low", "Medium", "High", "Critical"];
 const analysisFields = ["summary", "suggestedPriority", "missingInfo", "nextStep"];
+
+
+// error messages 
 const failures = {
   MISSING_KEY: { status: 503, message: "AI is unavailable. Set GEMINI_API_KEY in your local .env file and restart FeedDev." },
   INVALID_MODEL: { status: 503, message: "AI is unavailable. Check GEMINI_MODEL in your local .env file and restart FeedDev." },
@@ -17,6 +20,7 @@ function isShortText(value, maximumLength) {
   return typeof value === "string" && value.trim().length > 0 && value.length <= maximumLength;
 }
 
+// Validation function
 function isValidAnalysis(value) {
   // A JSON response still needs checking before it can become saved application data.
   return value !== null && typeof value === "object" && !Array.isArray(value) &&
@@ -28,6 +32,7 @@ function isValidAnalysis(value) {
     isShortText(value.nextStep, 500);
 }
 
+// Converting error into messages and status
 function analysisError(code) {
   const failure = failures[code];
   const error = new Error(failure.message);
@@ -128,7 +133,7 @@ async function analyzeFeedback(ticket) {
     if (responseText.length > 32000) {
       throw new Error("Response is too large.");
     }
-    const body = JSON.parse(responseText);
+    const body = JSON.parse(responseText); // Parses overall API response, checks wether the response is from a single candidate
     const candidate = body.candidates && body.candidates[0];
     if (body.promptFeedback?.blockReason || body.candidates?.length !== 1 ||
         candidate?.finishReason !== "STOP" || !Array.isArray(candidate.content?.parts) ||
@@ -137,7 +142,7 @@ async function analyzeFeedback(ticket) {
       throw new Error("No complete text result.");
     }
     result = JSON.parse(candidate.content.parts.map(function (part) { return part.text; }).join(""));
-    if (!isValidAnalysis(result)) {
+    if (!isValidAnalysis(result)) { //Parses JSON text gemini generated inside the response
       throw new Error("Invalid analysis fields.");
     }
   } catch {

@@ -1,22 +1,24 @@
+// Frontend code respoinsible for registration and login forms
+
 const authForm = document.getElementById("auth-form");
 const authSubmit = document.getElementById("auth-submit");
 const formResult = document.getElementById("form-result");
 
 async function submitAccount(event) {
-  event.preventDefault();
-  if (authSubmit.disabled || !authForm.reportValidity()) {
+  event.preventDefault(); // stop browser normal form submission
+  if (authSubmit.disabled || !authForm.reportValidity()) { // check html for constraints
     return;
   }
-
+// find email and password inputs
   const email = authForm.querySelector('input[name="email"]').value.trim();
   const password = authForm.querySelector('input[name="password"]').value;
-  const isLogin = authForm.getAttribute("action") === "/api/login";
+  const isLogin = authForm.getAttribute("action") === "/api/login"; // wether login or register
 
-  authSubmit.disabled = true;
+  authSubmit.disabled = true; // initialize
   formResult.textContent = isLogin ? "Signing in…" : "Creating your account…";
   formResult.hidden = false;
 
-  try {
+  try { // Request code to connect to the api routs in server.js
     const response = await fetch(authForm.action, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -31,7 +33,7 @@ async function submitAccount(event) {
     }
 
     if (isLogin) {
-      window.location.href = "/dashboard";
+      window.location.href = "/dashboard"; // if its login, go to dashboard
       return;
     }
 
@@ -45,6 +47,7 @@ async function submitAccount(event) {
   }
 }
 
+// Connect the forms submit button event to this function
 authForm.addEventListener("submit", submitAccount);
 authForm.addEventListener("input", function () {
   formResult.textContent = "";

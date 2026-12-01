@@ -1,38 +1,44 @@
-const fs = require("fs");
+const fs = require("fs"); // used to read,write,create,delete files
 const path = require("path");
 const { isValidAnalysis } = require("./ai");
 
-const dataDirectory = path.join(__dirname, "data");
-const ticketsFile = path.join(dataDirectory, "tickets.json");
+//construct the location where tickets are saved
+const dataDirectory = path.join(__dirname, "data"); 
+const ticketsFile = path.join(dataDirectory, "tickets.json"); 
+
+// ticket Categories and statuses intialization
 const ticketCategories = ["Bug", "Feature request", "Usability", "Other"];
 const ticketStatuses = ["New", "In Review", "Planned", "Completed"];
 
+// validates AI data stored inside ticket, prevents invalid ai data being accepted
 function isValidAI(ai) {
   if (!ai || typeof ai !== "object" || Array.isArray(ai)) {
     return false;
-  }
+  } // State 1
   if (ai.state === "analyzed") {
     // The saved state wraps the same four fields validated at the Gemini boundary.
-    const { state, ...analysis } = ai;
+    const { state, ...analysis } = ai; 
     return isValidAnalysis(analysis);
-  }
+  } // State 2
   const isEmpty = ai.summary === null && ai.suggestedPriority === null &&
     Array.isArray(ai.missingInfo) && ai.missingInfo.length === 0 && ai.nextStep === null;
   if (ai.state === "not_analyzed") {
     return isEmpty;
-  }
+  } // State 3
   return ai.state === "ai_failed" && isEmpty && typeof ai.error === "string" &&
     ai.error.trim().length > 0 && ai.error.length <= 500;
 }
 
+
 function readTickets() {
+  // Check wether file exists
   if (!fs.existsSync(ticketsFile)) {
     return [];
   }
 
   // Preserve malformed existing files instead of silently replacing saved feedback.
   const tickets = JSON.parse(fs.readFileSync(ticketsFile, "utf8"));
-  if (!Array.isArray(tickets) || tickets.some(function (ticket) {
+  if (!Array.isArray(tickets) || tickets.some(function (ticket) { // tickets.some for validation (returns true if at least one condition is met)
     return !ticket || typeof ticket.id !== "string" || ticket.id.length === 0 ||
       typeof ticket.ownerId !== "string" || ticket.ownerId.length === 0 ||
       typeof ticket.message !== "string" || ticket.message.trim().length < 10 ||
@@ -46,11 +52,12 @@ function readTickets() {
 }
 
 function saveTicket(ticket) {
-  // Keep read/append/write together, without an async wait, for this single-process demo.
+  //read existing tickets, add new ticket with push and write updated array to disk (local)
   const tickets = readTickets();
   tickets.push(ticket);
   writeTickets(tickets);
 }
+
 
 function updateTicketStatus(ticketId, ownerId, status) {
   if (!ticketStatuses.includes(status)) {
@@ -58,7 +65,7 @@ function updateTicketStatus(ticketId, ownerId, status) {
   }
   // Change one allowed field in fresh data, preserving the original message and AI.
   const tickets = readTickets();
-  const ticket = tickets.find(function (savedTicket) {
+  const ticket = tickets.find(function (savedTicket) { // returns matching tickets to owner.id
     return savedTicket.id === ticketId && savedTicket.ownerId === ownerId;
   });
   if (!ticket) {
@@ -72,13 +79,13 @@ function updateTicketStatus(ticketId, ownerId, status) {
 function deleteTicket(ticketId, ownerId) {
   // Match both ID and owner again at the storage boundary, not a browser owner ID.
   const tickets = readTickets();
-  const index = tickets.findIndex(function (ticket) {
+  const index = tickets.findIndex(function (ticket) { // find index here becasue it returns the position of the object in array
     return ticket.id === ticketId && ticket.ownerId === ownerId;
   });
   if (index === -1) {
     return null;
   }
-  const deleted = tickets.splice(index, 1)[0];
+  const deleted = tickets.splice(index, 1)[0]; //removing the ticket using splice [0] neomg the first removed ticket
   writeTickets(tickets);
   return deleted;
 }
@@ -102,14 +109,16 @@ function updateTicketAI(ticketId, ownerId, ai) {
 }
 
 function writeTickets(tickets) {
-  fs.mkdirSync(dataDirectory, { recursive: true });
+  // write temporary file first in case writing fails halfway through
+  fs.mkdirSync(dataDirectory, { recursive: true }); // creates data directory
   const temporaryFile = ticketsFile + ".tmp";
 
   try {
+    //converts array into formatted json with two space indentation
     fs.writeFileSync(temporaryFile, JSON.stringify(tickets, null, 2) + "\n", { mode: 0o600 });
-    fs.renameSync(temporaryFile, ticketsFile);
+    fs.renameSync(temporaryFile, ticketsFile); // rename temprorary file
   } catch (error) {
-    if (fs.existsSync(temporaryFile)) {
+    if (fs.existsSync(temporaryFile)) { // synchronous
       fs.unlinkSync(temporaryFile);
     }
     throw error;

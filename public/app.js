@@ -1,12 +1,17 @@
+// Handles public customer feedback form.
+
 const feedbackForm = document.getElementById("feedback-form");
 const feedbackSubmit = document.getElementById("feedback-submit");
 const feedbackContext = document.getElementById("feedback-context");
+// Updaetes character counter as someone types
 const messageInput = document.getElementById("feedback-message");
+// Submites feedback when the form is submitted
 const messageCount = document.getElementById("message-count");
 const formResult = document.getElementById("form-result");
 let feedbackUrl = "";
 let ownerReady = false;
 
+// Client side validation
 function updateMessageCount() {
   const message = messageInput.value;
   messageCount.textContent = message.length + " / " + messageInput.maxLength + " characters";
@@ -20,8 +25,9 @@ function updateMessageCount() {
   }
 }
 
+// Identifying the devlopper receiving the feedback 
 async function loadFeedbackOwner() {
-  const ownerId = new URLSearchParams(window.location.search).get("owner");
+  const ownerId = new URLSearchParams(window.location.search).get("owner"); // 1.retrieves owner id from URL
   if (!ownerId) {
     feedbackContext.textContent = "Use the feedback link shared by your developer to send them feedback.";
     return;
@@ -35,7 +41,7 @@ async function loadFeedbackOwner() {
       feedbackContext.textContent = data.message || "This feedback link is not available. Please ask the developer for a new link.";
       return;
     }
-
+    // Reveals the form after server.js returns true 
     feedbackForm.action = feedbackUrl;
     ownerReady = true;
     feedbackForm.hidden = false;
@@ -46,6 +52,7 @@ async function loadFeedbackOwner() {
   }
 }
 
+// Customer submitting feedback
 async function submitFeedback(event) {
   event.preventDefault();
   if (!ownerReady || feedbackSubmit.disabled) {
@@ -59,7 +66,7 @@ async function submitFeedback(event) {
   feedbackSubmit.disabled = true;
   formResult.textContent = "Submitting your feedback…";
   formResult.hidden = false;
-  try {
+  try { // Sends category and message to the public feedback POST route in server.js
     const response = await fetch(feedbackUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
