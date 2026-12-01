@@ -1,6 +1,6 @@
 # FeedDev
 
-FeedDev is a web application developed for the SOEN 287 course at Concordia University. It helps developers collect, organize, and manage customer feedback.
+FeedDev is a web application developed for  SOEN 287 course. It helps developers collect, organize, and manage customer feedback.
 
 Developers can register, log in to a private dashboard, and share a unique feedback link with customers. Customers can submit bug reports, feature requests, and usability feedback without creating an account.
 
